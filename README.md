@@ -34,7 +34,7 @@ A small island around the front camera. It shows music, alerts and charging. Tap
 
 1. Copy `DynamicIsland.apk` to the phone and open it.
 2. Android asks to allow installing from the app you opened it with. Allow it.
-3. Android may warn that the app is unknown, because it does not come from the Play Store.
+3. Android may warn that the app is unknown, because it does not come from the Play Store. If it says "App not installed", see [Problems and fixes](#13-problems-and-fixes).
 4. Open **Dynamic Island** and allow what you want under **Permissions**.
 
 | Permission in the app | Android's name | Used for | Needed? |
@@ -474,7 +474,9 @@ In `Charge.java`, add the card version in `create()`, the pill version in `live(
 | Problem | Fix |
 |---|---|
 | Permission switch is greyed out | App info → ⋮ → Allow restricted settings |
-| "App not installed" | The phone needs Android 13 or newer. If another copy is installed that was signed with a different key, uninstall it first |
+| "App not installed" on Android 13 or newer | Often Google Play Protect. In some countries, including India, it blocks apps opened from a chat, browser or file manager if they use Accessibility or Notification access. Install from a computer over USB instead: `adb install -r DynamicIsland.apk` |
+| "App not installed" when updating | The installed copy was signed with a different key. Uninstall it first |
+| "Problem parsing the package" | The phone needs Android 13 or newer |
 | Island does not show | Check **Island on** and **Show the island**, and hold the phone upright |
 | Island is gone after a force stop | Allow **Show the island** again |
 | Music does not show | Allow **Music and notifications**. The player must publish media controls |
