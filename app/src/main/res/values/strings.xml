@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dynamic Island</string>
+    <string name="service_description">Draws the island around the camera. With the Liquid Glass texture it takes one picture of the screen each time you open the island, to bend it through the glass. The picture is never saved, and this app has no internet access.</string>
+    <string name="turn_on">Island on</string>
+    <string name="setup">Permissions</string>
+    <string name="allow_overlay">Show the island</string>
+    <string name="allow_notifications">Music and notifications</string>
+    <string name="allow_recents">Recent apps</string>
+    <string name="theme">Theme</string>
+    <string-array name="themes">
+        <item>Midnight</item>
+        <item>Liquid Glass</item>
+        <item>Aurora</item>
+        <item>Sunset</item>
+        <item>Glow</item>
+        <item>Prism</item>
+        <item>Silver Chrome</item>
+        <item>Gold Chrome</item>
+        <item>Black Chrome</item>
+        <item>Rose Chrome</item>
+    </string-array>
+    <string name="charge">When you plug in</string>
+    <string-array name="charges">
+        <item>Battery</item>
+        <item>Dots</item>
+        <item>Bars</item>
+        <item>Ring</item>
+        <item>Orb</item>
+        <item>Small</item>
+    </string-array>
+    <string name="row">When you tap it</string>
+    <string name="row_recent">Recent apps</string>
+    <string name="row_mine">My apps</string>
+    <string name="row_tools">Tools</string>
+    <string name="choose_apps">Choose my apps</string>
+    <string name="torch">Torch</string>
+    <string name="screenshot">Screenshot</string>
+    <string name="lock">Lock screen</string>
+    <string name="quick_settings">Quick settings</string>
+    <string name="volume">Volume</string>
+    <string name="camera">Camera</string>
+    <string name="power">Power menu</string>
+    <string name="no_apps">No apps to show yet</string>
+    <string name="allowed">%s, allowed</string>
+    <string name="not_allowed">%s, not allowed yet</string>
+    <string name="share">Share this app</string>
+    <string name="share_help">Sends the installer file. Your friend needs Android 13 or newer, and has to allow installing from the app they open it in.</string>
+    <string name="help">Tap the island to open it. Music controls appear when something plays. Hold it to come back here.\n\nIf a setting is greyed out: App info → ⋮ → Allow restricted settings.</string>
+    <string name="previous">Previous</string>
+    <string name="play_pause">Play or pause</string>
+    <string name="next">Next</string>
+    <string name="open_island">Open island</string>
+    <string name="charging">Charging</string>
+    <string name="percent">%d%%</string>
+</resources>

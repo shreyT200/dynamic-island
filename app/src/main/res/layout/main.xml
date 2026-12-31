@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:clipToPadding="false" android:fitsSystemWindows="true" android:scrollbars="none">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingTop="40dp" android:paddingBottom="32dp">
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp" android:paddingHorizontal="24dp" android:accessibilityHeading="true"
+            android:fontFamily="sans-serif-medium" android:text="@string/app_name" android:textColor="@color/ink" android:textSize="34sp" />
+
+        <Switch android:id="@+id/on" android:layout_width="match_parent" android:layout_height="72dp"
+            android:layout_marginHorizontal="16dp" android:background="@drawable/card" android:paddingHorizontal="20dp"
+            android:fontFamily="sans-serif-medium" android:text="@string/turn_on" android:textColor="@color/ink" android:textSize="18sp" />
+
+        <TextView style="@style/Heading" android:text="@string/theme" />
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:clipToPadding="false" android:paddingHorizontal="12dp" android:scrollbars="none">
+            <LinearLayout android:id="@+id/themes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView style="@style/Heading" android:text="@string/row" />
+        <RadioGroup android:id="@+id/row" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp" android:background="@drawable/card" android:orientation="horizontal" android:padding="4dp">
+            <RadioButton android:id="@+id/row_recent" style="@style/Segment" android:text="@string/row_recent" />
+            <RadioButton android:id="@+id/row_mine" style="@style/Segment" android:text="@string/row_mine" />
+            <RadioButton android:id="@+id/row_tools" style="@style/Segment" android:text="@string/row_tools" />
+        </RadioGroup>
+        <Button android:id="@+id/choose_apps" android:layout_width="match_parent" android:layout_height="52dp"
+            android:layout_marginHorizontal="16dp" android:layout_marginTop="12dp" android:background="@drawable/tonal_button"
+            android:fontFamily="sans-serif-medium" android:stateListAnimator="@null" android:text="@string/choose_apps"
+            android:textAllCaps="false" android:textColor="@color/ink" android:textSize="15sp" />
+
+        <TextView style="@style/Heading" android:text="@string/charge" />
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:clipToPadding="false" android:paddingHorizontal="12dp" android:scrollbars="none">
+            <LinearLayout android:id="@+id/charges" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView style="@style/Heading" android:text="@string/setup" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp" android:background="@drawable/card" android:clipToOutline="true" android:orientation="vertical">
+            <TextView android:id="@+id/allow_overlay" style="@style/Permission" android:text="@string/allow_overlay" />
+            <TextView android:id="@+id/allow_notifications" style="@style/Permission" android:text="@string/allow_notifications" />
+            <TextView android:id="@+id/allow_recents" style="@style/Permission" android:text="@string/allow_recents" />
+        </LinearLayout>
+
+        <Button android:id="@+id/share" android:layout_width="match_parent" android:layout_height="52dp"
+            android:layout_marginHorizontal="16dp" android:layout_marginTop="28dp" android:background="@drawable/tonal_button"
+            android:fontFamily="sans-serif-medium" android:stateListAnimator="@null" android:text="@string/share"
+            android:textAllCaps="false" android:textColor="@color/ink" android:textSize="15sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="10dp" android:lineSpacingMultiplier="1.15" android:paddingHorizontal="24dp"
+            android:text="@string/share_help" android:textColor="@color/ink_soft" android:textSize="13sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:paddingHorizontal="24dp" android:text="@string/version" android:textColor="@color/ink_soft" android:textIsSelectable="true" android:textSize="13sp" />
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:lineSpacingMultiplier="1.15" android:paddingHorizontal="24dp"
+            android:text="@string/help" android:textColor="@color/ink_soft" android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>
