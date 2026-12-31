@@ -360,7 +360,7 @@ public class IslandService extends AccessibilityService {
         if (root == null) return;
         if (browsing) {
             if (opened != null) fillControls();
-        } else if (!handler.hasCallbacks(settle)) {
+        } else if (live != null || !handler.hasCallbacks(settle)) { // the charging pill always has one waiting
             settle(); // otherwise an alert is up, and it settles by itself
         }
     }
