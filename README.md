@@ -4,12 +4,28 @@ A small island around the front camera. It shows music, alerts and charging. Tap
 
 | | |
 |---|---|
-| Package name | `com.dynamicisland` |
-| Version | 1.1 (version code 2) |
+| Package name | `com.dynamicisland`, or `com.dynamicisland.lite` for Lite |
+| Version | 1.2 (version code 3) |
 | Android | 13 (API 33) or newer |
 | Language | Java 17, no app libraries |
 | Installer size | About 100 KB |
 | Internet access | None |
+
+## Two editions
+
+The same code builds two apps. They can be installed side by side.
+
+| | Full | Lite |
+|---|---|---|
+| File | `DynamicIsland.apk` | `DynamicIslandLite.apk` |
+| Recent apps, my apps, charging, themes | Yes | Yes |
+| Tools | All | Torch, volume and camera |
+| Music and alerts | Yes | No |
+| Liquid Glass theme | Yes | No |
+| Position | Around the camera | Just under the status bar |
+| How it draws over other apps | Accessibility | Display over other apps |
+
+Google Play Protect blocks the full edition on some phones, because it uses Accessibility and Notification access. Lite asks for neither, so it is the one to send to other people. Play Protect may still warn about it, because it does not come from the Play Store.
 
 ## Contents
 
@@ -32,15 +48,15 @@ A small island around the front camera. It shows music, alerts and charging. Tap
 
 ## 1. Install
 
-1. Copy `DynamicIsland.apk` to the phone and open it.
+1. Copy `DynamicIsland.apk` or `DynamicIslandLite.apk` to the phone and open it.
 2. Android asks to allow installing from the app you opened it with. Allow it.
 3. Android may warn that the app is unknown, because it does not come from the Play Store. If it says "App not installed", see [Problems and fixes](#13-problems-and-fixes).
 4. Open **Dynamic Island** and allow what you want under **Permissions**.
 
 | Permission in the app | Android's name | Used for | Needed? |
 |---|---|---|---|
-| Show the island | Accessibility | Drawing the island over other apps, quick tools, the Liquid Glass picture | Yes |
-| Music and notifications | Notification access | Music controls and alerts | Optional |
+| Show the island | Accessibility. In Lite: Display over other apps | Drawing the island over other apps. In full also quick tools and the Liquid Glass picture | Yes |
+| Music and notifications (full only) | Notification access | Music controls and alerts | Optional |
 | Recent apps | Usage access | The recent apps row | Optional |
 
 If a switch is greyed out, open App info → ⋮ → **Allow restricted settings**, then try again. Android does this for apps installed from a file.
@@ -65,7 +81,8 @@ If a switch is greyed out, open App info → ⋮ → **Allow restricted settings
 ```
 dynamic-island/
 ├── README.md                     This file
-├── DynamicIsland.apk             Ready-to-install app (not stored in Git)
+├── DynamicIsland.apk             Ready-to-install full edition (not stored in Git)
+├── DynamicIslandLite.apk         Ready-to-install Lite edition (not stored in Git)
 ├── settings.gradle               Project name, its modules, where build tools are downloaded from
 ├── build.gradle                  Version of the Android build plugin
 ├── gradle.properties             Build speed settings
@@ -74,12 +91,14 @@ dynamic-island/
 ├── .gitignore                    Files that Git leaves out
 │
 └── app/                          The app, the project's only module
-    ├── build.gradle              Package name, version, Android versions, signing
+    ├── build.gradle              Package name, version, editions, signing
     └── src/
-        ├── main/                 Everything that goes into the APK
+        ├── main/                 Shared by both editions
         │   ├── AndroidManifest.xml
         │   ├── java/com/dynamicisland/     The code
         │   └── res/                        Layouts, icons, colours, texts
+        ├── full/                 Only in the full edition
+        ├── lite/                 Only in the Lite edition
         └── test/                 Tests that run on the computer, never in the APK
 ```
 
@@ -108,6 +127,19 @@ The folder path matches the package name, which Java requires.
 | `LinesView.java` | The moving music lines |
 | `ShareApk.java` | Gives the installer file to the share sheet |
 
+### The editions: `app/src/full/` and `app/src/lite/`
+
+Gradle adds one of these folders to `main` for each app it builds.
+
+| File | Full | Lite |
+|---|---|---|
+| `java/.../Host.java` | The service base: an accessibility service | The service base: a foreground service |
+| `java/.../Restart.java` | None | Starts the island after a reboot or an app update |
+| `AndroidManifest.xml` | Declares the accessibility and notification services | Declares the foreground service and its permissions |
+| `res/` | `xml/island_service.xml` tells Android what the accessibility service may do | The app's name and help text |
+
+`IslandService` extends `Host`, so the shared code does not need to know how each edition stays alive. Where a feature is missing in Lite, the code checks `Host.LITE`.
+
 ### The resources: `app/src/main/res/`
 
 | Folder | Contents |
@@ -117,7 +149,6 @@ The folder path matches the package name, which Java requires.
 | `color/` | Text colours that change when a button is selected |
 | `values/` | Texts, light-mode colours and styles |
 | `values-night/` | Dark-mode colours. Android picks this folder by itself in dark mode |
-| `xml/` | `island_service.xml` tells Android what the accessibility service may do |
 
 All icons are vector drawings, so there are no image files and they stay sharp on every screen.
 
@@ -139,8 +170,8 @@ DynamicIsland.apk
 
 | In the project | In the APK |
 |---|---|
-| `src/main/AndroidManifest.xml` | `AndroidManifest.xml`, in a compact binary form |
-| `src/main/java/**/*.java` | `classes.dex` |
+| `src/main/AndroidManifest.xml` and the edition's own | `AndroidManifest.xml`, merged and in a compact binary form |
+| `java/**/*.java` of `main` and the edition | `classes.dex` |
 | `res/values`, `res/values-night` | `resources.arsc` |
 | `res/layout`, `res/drawable`, `res/xml` | `res/`, in binary form with short names such as `res/4A.xml` |
 | Shaders (text inside the Java files) | `classes.dex`. The phone compiles them when they are first used |
@@ -153,8 +184,9 @@ Android reads the manifest before it runs any code. This app declares:
 | Entry | Type | Who may start it |
 |---|---|---|
 | `MainActivity` | Screen with a launcher icon | Anyone, usually the home screen |
-| `IslandService` | Accessibility service | Only Android |
-| `MediaAndAlerts` | Notification listener | Only Android |
+| `IslandService` | Accessibility service. In Lite: foreground service | Only Android. In Lite: only the app itself |
+| `MediaAndAlerts` (full only) | Notification listener | Only Android |
+| `Restart` (Lite only) | Receiver for reboots and updates | Only Android |
 | `ShareApk` | File provider | Only an app the user picked in the share sheet |
 
 It also declares:
@@ -198,12 +230,14 @@ This project signs with the debug key that the Android tools create on each comp
 2. **Install.** The APK is copied to a protected folder. The app gets its own user ID and private storage, so other apps cannot read its settings.
 3. **Settings screen.** Tapping the icon starts `MainActivity`. No island shows yet.
 4. **Permission.** When you allow **Show the island**, Android starts `IslandService` and stays connected to it.
-5. **Island.** `onServiceConnected()` runs and adds the island's window.
+5. **Island.** `connected()` runs and adds the island's window.
 6. **Music and alerts.** If you allowed them, Android also connects `MediaAndAlerts`.
 
 From then on Android keeps the service alive. Swiping the app from recents closes only the settings screen. After a reboot, Android starts the service again.
 
 Force stop in App info is different: Android then turns the accessibility permission off, and it has to be allowed again.
+
+Lite differs in one way: the app starts `IslandService` itself and Android restarts it if it is ended. Android requires a notification for such a service. Lite does not ask to show notifications, so it stays out of the notification shade.
 
 ---
 
@@ -235,7 +269,7 @@ All parts run in one process. `IslandService` and `MediaAndAlerts` each keep a s
 
 1. It asks Android where the camera hole is and sets the pill's height and position to match.
 2. It loads `island.xml` and applies the chosen theme.
-3. It adds a window of type `TYPE_ACCESSIBILITY_OVERLAY`, which sits above all apps.
+3. It adds a window of type `TYPE_ACCESSIBILITY_OVERLAY`, which sits above all apps. Lite uses `TYPE_APPLICATION_OVERLAY`. The status bar takes the touches on its own strip there, so Lite places the island under it.
 
 The window is wider than the island. Resizing a window makes its content jump for a moment, so the width stays fixed and only the view inside changes. `setWindow()` marks only the island's own area as touchable, and taps beside it reach the app underneath.
 
@@ -279,7 +313,7 @@ How long each card stays:
 
 - **Recent apps:** apps used in the last 24 hours, newest first, up to 12. Android's usage statistics provide the list.
 - **My apps:** the apps picked in settings.
-- **Tools:** quick settings, screenshot, torch, lock screen, volume, camera and power menu.
+- **Tools:** quick settings, screenshot, torch, lock screen, volume, camera and power menu. Lite has torch, volume and camera.
 
 App names and icons load on a separate thread, so opening stays smooth. If the card is opened again before that thread finishes, the older results are ignored.
 
@@ -317,17 +351,22 @@ A shader is a small program that the graphics chip runs for every pixel. These a
 
 It also provides shared helpers for the distance to the edge, light on the rim, and noise.
 
-`setMoving(true)` lets `time` run, and each frame asks for the next. `setMoving(false)` sets `time` back to 0, and nothing is drawn until something changes.
+`setMoving(true)` lets `time` run, and each frame asks for the next. `setMoving(false)` sets `time` back to 0, and nothing is drawn until something changes. `setPill(true)` lowers the speed to 20 frames a second for the closed island.
 
 | Number | Theme | Look |
 |---|---|---|
-| 0 | Midnight | Near-black with a thin light edge, never moves |
-| 1 | Liquid Glass | Bends the screen behind it |
-| 2 | Aurora | Teal, violet and indigo pools of colour |
-| 3 | Sunset | Coral, magenta and plum pools of colour |
-| 4 | Glow | Black with coloured light around the edge |
+| 0 | Midnight | Near-black with a band of soft light passing over it |
+| 1 | Liquid Glass | Bends the screen behind it and ripples slowly. Full edition only |
+| 2 | Aurora | Green and violet northern lights over a night sky |
+| 3 | Ocean | Sunlight moving on the sea floor |
+| 4 | Pulsar | A spinning dead star with two beams, inside the gas of its explosion |
 | 5 | Prism | Dark silk with neon folds |
 | 6 to 9 | Silver, Gold, Black, Rose Chrome | Liquid metal with a glow |
+| 10 | Lava | Warm blobs that melt into each other |
+| 11 | Galaxy | A black hole that bends the stars behind it |
+| 12 | Pixel | Waves drawn with small squares |
+
+Galaxy follows each ray of light in small steps and bends it by the black hole's gravity. That is why the far side of the glowing disk appears above the hole. Galaxy and Pulsar take the most drawing, so they run at 30 frames a second when open.
 
 ### Liquid Glass
 
@@ -358,7 +397,7 @@ Unplugged ───────────────────────�
 
 ### Settings screen
 
-`MainActivity` shows the same shaders as live previews. Only the selected ones move. A change is saved at once and applied to the running island. Tapping a charging style also plays it, so no charger is needed to see it.
+`MainActivity` shows the same shaders as live previews, and all of them move. A change is saved at once and applied to the running island. Tapping a charging style also plays it, so no charger is needed to see it.
 
 ### Sharing the app
 
@@ -373,7 +412,7 @@ Settings are in the app's private storage, in a preferences file named `island`:
 | Key | Value | Default |
 |---|---|---|
 | `on` | Island on or off | on |
-| `texture` | Theme number | 1, Liquid Glass |
+| `texture` | Theme number | 1, Liquid Glass. In Lite: 2, Aurora |
 | `charge` | Charging style number | 0, Battery |
 | `row` | 0 recent apps, 1 my apps, 2 tools | 0 |
 | `apps` | Package names of chosen apps, separated by commas | empty |
@@ -383,18 +422,17 @@ Uninstalling the app deletes them. Android backup is turned off for this app.
 ## 9. Battery use
 
 - The app waits for events from Android. It holds no wake lock and does not check anything on a timer while on battery.
-- The closed island is a still picture. It draws no new frames.
+- The closed island moves at 20 frames a second while the screen is on. This costs some battery. In battery saver it becomes a still picture, and with the screen off nothing is drawn.
 - The service asks for no accessibility events, so using other apps does not wake it.
 - Silent and ongoing notifications are filtered by Android before they reach the app.
-- Themes move only while the card is open or in the settings previews.
 - The charging pill draws about 30 frames a second, only on the charger and with the screen on.
 - **Island off** removes the window and disconnects the notification listener.
 
 ## 10. Permissions and privacy
 
 - **No internet permission.** Android blocks all network access, so the app cannot send anything itself.
-- **Accessibility:** it cannot read text or buttons on the screen, because `canRetrieveWindowContent` is off. It can take screenshots, and does so only when the island is opened with Liquid Glass. The picture stays in memory and is never saved.
-- **Notifications:** the title and text are shown and not stored. Nothing is shown on the lock screen.
+- **Accessibility (full only):** it cannot read text or buttons on the screen, because `canRetrieveWindowContent` is off. It can take screenshots, and does so only when the island is opened with Liquid Glass. The picture stays in memory and is never saved.
+- **Notifications (full only):** the title and text are shown and not stored. Nothing is shown on the lock screen.
 - **Usage access:** read only when the recent apps row opens.
 
 ---
@@ -410,16 +448,21 @@ Open the folder in Android Studio, or use a terminal:
 
 | Task | Windows | Mac or Linux |
 |---|---|---|
-| Run the tests | `gradlew.bat testDebugUnitTest` | `sh gradlew testDebugUnitTest` |
-| Check for problems | `gradlew.bat lintRelease` | `sh gradlew lintRelease` |
-| Build the APK | `gradlew.bat assembleRelease` | `sh gradlew assembleRelease` |
+| Run the tests | `gradlew.bat testFullDebugUnitTest` | `sh gradlew testFullDebugUnitTest` |
+| Check for problems | `gradlew.bat lintFullRelease lintLiteRelease` | `sh gradlew lintFullRelease lintLiteRelease` |
+| Build both APKs | `gradlew.bat assembleRelease` | `sh gradlew assembleRelease` |
 
 The first build downloads Gradle and the build tools, so it needs internet.
 
-The APK is written to `app/build/outputs/apk/release/app-release.apk`. With USB debugging on, install it with:
+The APKs are written to:
+
+- `app/build/outputs/apk/full/release/app-full-release.apk`
+- `app/build/outputs/apk/lite/release/app-lite-release.apk`
+
+With USB debugging on, install it with:
 
 ```
-adb install -r app/build/outputs/apk/release/app-release.apk
+adb install -r app/build/outputs/apk/full/release/app-full-release.apk
 ```
 
 If the build cannot find the SDK, create `local.properties` in the main folder with one line:
@@ -474,15 +517,16 @@ In `Charge.java`, add the card version in `create()`, the pill version in `live(
 | Problem | Fix |
 |---|---|
 | Permission switch is greyed out | App info → ⋮ → Allow restricted settings |
-| "App not installed" on Android 13 or newer | Often Google Play Protect. In some countries, including India, it blocks apps opened from a chat, browser or file manager if they use Accessibility or Notification access. Install from a computer over USB instead: `adb install -r DynamicIsland.apk` |
+| "App not installed" on Android 13 or newer | Often Google Play Protect. In some countries, including India, it blocks apps opened from a chat, browser or file manager if they use Accessibility or Notification access. Use the Lite edition, or install from a computer over USB: `adb install -r DynamicIsland.apk` |
 | "App not installed" when updating | The installed copy was signed with a different key. Uninstall it first |
 | "Problem parsing the package" | The phone needs Android 13 or newer |
 | Island does not show | Check **Island on** and **Show the island**, and hold the phone upright |
 | Island is gone after a force stop | Allow **Show the island** again |
-| Music does not show | Allow **Music and notifications**. The player must publish media controls |
+| Tapping the island opens settings | There is nothing to show yet. Allow **Recent apps**, or pick some under **My apps** |
+| Music does not show | Lite has no music. In full, allow **Music and notifications**. The player must publish media controls |
 | Recent apps do not show | Allow **Recent apps** |
 | No charging animation | The screen must be on, and the style must not be **Small** |
-| Themes do not move | Animations may be turned off in Android's accessibility settings. The app follows that setting |
+| Themes do not move | Battery saver stops the closed island. Animations may be turned off in Android's accessibility settings. The app follows that setting |
 | Mail app refuses the APK | Some mail services block APK files. Use Quick Share or a file link |
 
 ## 14. Known limits

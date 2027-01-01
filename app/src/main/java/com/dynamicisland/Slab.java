@@ -12,7 +12,7 @@ import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.View;
 
-/** A rounded slab painted by a shader. At rest it is a still picture and costs nothing. */
+/** A rounded slab painted by a shader. Until it is set moving it is a still picture and costs nothing. */
 class Slab extends Drawable {
     /** Shared by every material: where a point is relative to the rounded edge, and the light on that edge. */
     private static final String SHAPE = """
@@ -62,7 +62,9 @@ class Slab extends Drawable {
     final RuntimeShader shader;
     private final Paint paint = new Paint();
     final float radius;
+    private static final int PILL_FRAME_MS = 50; // 20 a second is enough for something this small
     private boolean moving;
+    private boolean pill;
     private long lastFrame;
     private final Runnable nextFrame = this::invalidateSelf;
     private int frameMs; // 0 is every frame the screen shows
@@ -74,11 +76,18 @@ class Slab extends Drawable {
         this.radius = radius;
     }
 
-    /** Lets the material flow, or returns it to its still picture. Only an open card may move: every frame costs battery. */
+    /** Lets the material flow, or returns it to its still picture. */
     void setMoving(boolean moving) {
-        this.moving = moving && ValueAnimator.areAnimatorsEnabled();
+        if (moving == this.moving) return; // starting over would show as a jump
+        this.moving = moving;
         time = 0;
         lastFrame = SystemClock.uptimeMillis();
+        invalidateSelf();
+    }
+
+    /** The closed island moves all day, so it gets fewer frames than the open card. */
+    void setPill(boolean pill) {
+        this.pill = pill;
         invalidateSelf();
     }
 
@@ -89,15 +98,16 @@ class Slab extends Drawable {
 
     @Override
     public void draw(Canvas canvas) {
-        if (moving) {
+        if (moving && ValueAnimator.areAnimatorsEnabled()) { // people can turn all movement off in the system settings
             long now = SystemClock.uptimeMillis();
-            time += Math.min(100, now - lastFrame) / 1000f;
+            time = (time + Math.min(100, now - lastFrame) / 1000f) % 3600; // shortcut: one jump an hour, because large numbers make the shaders stutter
             lastFrame = now;
-            if (frameMs == 0) {
+            int wait = pill ? PILL_FRAME_MS : frameMs;
+            if (wait == 0) {
                 if (getCallback() instanceof View view) view.postInvalidateOnAnimation();
             } else {
                 unscheduleSelf(nextFrame); // a redraw for another reason must not start a second timer
-                scheduleSelf(nextFrame, now + frameMs);
+                scheduleSelf(nextFrame, now + wait);
             }
         }
         shader.setFloatUniform("time", time);

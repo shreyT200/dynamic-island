@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_description">Draws the island around the camera. With the Liquid Glass texture it takes one picture of the screen each time you open the island, to bend it through the glass. The picture is never saved, and this app has no internet access.</string>
+</resources>

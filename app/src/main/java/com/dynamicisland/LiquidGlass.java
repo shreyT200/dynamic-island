@@ -44,7 +44,8 @@ class LiquidGlass extends Slab {
                 float t = clamp(1.0 - depth / bezel, 0.0, 1.0);
                 float curve = 1.0 - sqrt(max(0.0, 1.0 - t * t));
 
-                float light = lightOn(n);
+                float sway = 0.9 * sin(time * 0.8);                     // the light wanders around the rim
+                float light = lightOn(float2(n.x * cos(sway) - n.y * sin(sway), n.x * sin(sway) + n.y * cos(sway)));
                 float shine = rimLight(depth, light) + t * t * 0.10 * max(light, 0.0);
 
                 // Without a picture: clear when small, darker as a card so text stays readable.
@@ -55,6 +56,7 @@ class LiquidGlass extends Slab {
                 float bent = live * open;
                 if (bent > 0.0) {
                     float2 zoomed = size * 0.5 + (p - size * 0.5) / 1.08;
+                    zoomed += 4.0 * dp * min(time, 1.0) * float2(sin(p.y / (24.0 * dp) + time * 1.7), cos(p.x / (30.0 * dp) + time * 1.4)); // it is liquid
                     float frost = SHRINK * mix(1.0, 0.5, t); // the middle is milky, the edge clear
                     float push = curve * 46.0 * dp;
                     float3 c = float3(frosted(zoomed - n * push * 0.84, frost).r,

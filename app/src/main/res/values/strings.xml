@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Dynamic Island</string>
-    <string name="service_description">Draws the island around the camera. With the Liquid Glass texture it takes one picture of the screen each time you open the island, to bend it through the glass. The picture is never saved, and this app has no internet access.</string>
     <string name="turn_on">Island on</string>
     <string name="setup">Permissions</string>
     <string name="allow_overlay">Show the island</string>
@@ -12,13 +11,16 @@
         <item>Midnight</item>
         <item>Liquid Glass</item>
         <item>Aurora</item>
-        <item>Sunset</item>
-        <item>Glow</item>
+        <item>Ocean</item>
+        <item>Pulsar</item>
         <item>Prism</item>
         <item>Silver Chrome</item>
         <item>Gold Chrome</item>
         <item>Black Chrome</item>
         <item>Rose Chrome</item>
+        <item>Lava</item>
+        <item>Galaxy</item>
+        <item>Pixel</item>
     </string-array>
     <string name="charge">When you plug in</string>
     <string-array name="charges">

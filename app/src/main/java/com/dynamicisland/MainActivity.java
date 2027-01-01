@@ -53,12 +53,13 @@ public class MainActivity extends Activity {
         });
         findViewById(R.id.choose_apps).setOnClickListener(v -> chooseApps());
         findViewById(R.id.share).setOnClickListener(v -> startActivity(Intent.createChooser(
-                new Intent(Intent.ACTION_SEND).setType(ShareApk.TYPE).putExtra(Intent.EXTRA_STREAM, ShareApk.FILE)
+                new Intent(Intent.ACTION_SEND).setType(ShareApk.TYPE).putExtra(Intent.EXTRA_STREAM, ShareApk.file(this))
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), getString(R.string.share))));
         findViewById(R.id.allow_recents).setOnClickListener(
                 v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         findViewById(R.id.allow_overlay).setOnClickListener(
-                v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+                v -> startActivity(Host.allow(this)));
+        if (Host.LITE) findViewById(R.id.allow_notifications).setVisibility(View.GONE);
         findViewById(R.id.allow_notifications).setOnClickListener(
                 v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                         .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener().flattenToString())));
@@ -67,7 +68,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        label(R.id.allow_overlay, R.string.allow_overlay, islandAllowed());
+        Host.wake(this);
+        label(R.id.allow_overlay, R.string.allow_overlay, Host.isAllowed(this));
         label(R.id.allow_notifications, R.string.allow_notifications,
                 getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(listener()));
         label(R.id.allow_recents, R.string.allow_recents, IslandService.canSeeRecents(this));
@@ -86,10 +88,11 @@ public class MainActivity extends Activity {
             return slab;
         }, theme -> {
             IslandService.setTexture(this, theme);
-            select(row, theme, Texture.moves(theme));
+            select(row, theme);
         });
+        if (Host.LITE) row.getChildAt(Texture.GLASS).setVisibility(View.GONE);
         int theme = IslandService.texture(this);
-        select(row, theme, Texture.moves(theme));
+        select(row, theme);
     }
 
     private void showCharges() {
@@ -99,13 +102,13 @@ public class MainActivity extends Activity {
             return Charge.create(charge, side, end, side, end, dp(22), dp(1));
         }, charge -> {
             IslandService.setCharge(this, charge);
-            select(row, charge, charge != Charge.SMALL);
+            select(row, charge);
         });
         View small = row.getChildAt(Charge.SMALL).findViewById(R.id.swatch);
         small.setForeground(getDrawable(R.drawable.ic_bolt));
         small.setForegroundGravity(Gravity.CENTER);
         int charge = IslandService.charge(this);
-        select(row, charge, charge != Charge.SMALL);
+        select(row, charge);
     }
 
     private void showSwatches(LinearLayout row, int namesId, IntFunction<Slab> picture, IntConsumer choose) {
@@ -113,19 +116,20 @@ public class MainActivity extends Activity {
         for (int i = 0; i < names.length; i++) {
             int index = i;
             View item = getLayoutInflater().inflate(R.layout.theme, row, false);
-            item.findViewById(R.id.swatch).setBackground(picture.apply(i));
+            Slab slab = picture.apply(i);
+            slab.setFrameTime(33); // many move at once
+            slab.setMoving(true);
+            item.findViewById(R.id.swatch).setBackground(slab);
             ((TextView) item.findViewById(R.id.name)).setText(names[i]);
             item.setOnClickListener(v -> choose.accept(index));
             row.addView(item);
         }
     }
 
-    /** The chosen one is ringed, and moves if it can. */
-    private static void select(LinearLayout row, int chosen, boolean moves) {
+    /** The chosen one is ringed. */
+    private static void select(LinearLayout row, int chosen) {
         for (int i = 0; i < row.getChildCount(); i++) {
-            View item = row.getChildAt(i);
-            item.setSelected(i == chosen);
-            ((Slab) item.findViewById(R.id.swatch).getBackground()).setMoving(i == chosen && moves);
+            row.getChildAt(i).setSelected(i == chosen);
         }
     }
 
@@ -185,12 +189,6 @@ public class MainActivity extends Activity {
 
     private ComponentName listener() {
         return new ComponentName(this, MediaAndAlerts.class);
-    }
-
-    /** Asks the system, as the service may still be starting. */
-    private boolean islandAllowed() {
-        String on = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return on != null && on.contains(getPackageName() + "/");
     }
 
     private void label(int row, int text, boolean allowed) {

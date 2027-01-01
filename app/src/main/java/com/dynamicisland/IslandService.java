@@ -26,7 +26,6 @@ import android.graphics.Region;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
-import android.hardware.HardwareBuffer;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
@@ -45,15 +44,14 @@ import android.service.notification.StatusBarNotification;
 import android.text.format.DateUtils;
 import android.view.AttachedSurfaceControl;
 import android.view.ContextThemeWrapper;
-import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.view.accessibility.AccessibilityEvent;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.HorizontalScrollView;
@@ -69,7 +67,7 @@ import java.util.List;
  * Draws the island. Everything here is event driven: no polling, no wake lock, no endless animation on battery,
  * so an idle island is a picture that is already on screen and costs no CPU.
  */
-public class IslandService extends AccessibilityService {
+public class IslandService extends Host {
 
     static IslandService instance;
 
@@ -118,21 +116,26 @@ public class IslandService extends AccessibilityService {
 
     static void setOn(Context c, boolean on) {
         prefs(c).edit().putBoolean(ON, on).apply();
+        if (on) wake(c);
         if (instance == null) return;
-        if (on) instance.start();
-        else instance.stop();
+        if (on) {
+            instance.start();
+        } else {
+            instance.stop();
+            instance.rest();
+        }
     }
 
     static int texture(Context c) {
-        int saved = prefs(c).getInt(TEXTURE, Texture.GLASS);
-        return saved < Texture.COUNT ? saved : Texture.GLASS; // a texture that no longer exists
+        int saved = prefs(c).getInt(TEXTURE, Texture.FIRST);
+        return saved < Texture.COUNT ? saved : Texture.FIRST; // a texture that no longer exists
     }
 
     static void setTexture(Context c, int texture) {
         if (texture == texture(c)) return;
         prefs(c).edit().putInt(TEXTURE, texture).apply();
         if (instance == null || instance.root == null) return;
-        instance.island.setBackground(Texture.create(texture, instance.dp(28), instance.dp(1))); // not rebuild(): on a busy phone that leaves a gap with no island
+        instance.showTheme(); // not rebuild(): on a busy phone that leaves a gap with no island
         instance.settle();
     }
 
@@ -170,6 +173,10 @@ public class IslandService extends AccessibilityService {
     private final BroadcastReceiver charger = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(intent.getAction())) {
+                if (root != null) moveTheme();
+                return;
+            }
             plugged = Intent.ACTION_POWER_CONNECTED.equals(intent.getAction());
             if (!plugged) {
                 if (live != null) settle();
@@ -181,17 +188,16 @@ public class IslandService extends AccessibilityService {
     };
 
     @Override
-    protected void onServiceConnected() {
+    void connected() {
         instance = this;
         windows = getSystemService(WindowManager.class);
         if (isOn(this)) start();
     }
 
     @Override
-    public boolean onUnbind(Intent intent) {
+    void disconnected() {
         stop();
         instance = null;
-        return super.onUnbind(intent);
     }
 
     private void start() {
@@ -199,10 +205,11 @@ public class IslandService extends AccessibilityService {
         started = true;
         IntentFilter power = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
         power.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        power.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         registerReceiver(charger, power);
         Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); // the last known state, at once
         plugged = battery != null && battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
-        NotificationListenerService.requestRebind(new ComponentName(this, MediaAndAlerts.class));
+        if (!LITE) NotificationListenerService.requestRebind(new ComponentName(this, MediaAndAlerts.class));
         addWindow();
         if (MediaAndAlerts.instance != null) MediaAndAlerts.instance.begin();
     }
@@ -243,10 +250,16 @@ public class IslandService extends AccessibilityService {
         int lensY = camera.bottom - Math.min(camera.width(), camera.height()) / 2;
         int top = camera.isEmpty() ? dp(6) : Math.max(0, lensY - pillHeight / 2);
 
+        if (LITE) { // the status bar keeps every touch on its own strip, so the island sits right under it
+            cameraWidth = 0;
+            pillHeight = dp(28);
+            top = windows.getMaximumWindowMetrics().getWindowInsets().getInsets(WindowInsets.Type.statusBars()).top + dp(4);
+        }
+
         root = LayoutInflater.from(new ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault))
                 .inflate(R.layout.island, null);
         island = root.findViewById(R.id.island);
-        island.setBackground(Texture.create(texture(this), dp(28), dp(1)));
+        showTheme();
         island.setClipToOutline(true);
         root.findViewById(R.id.pill).getLayoutParams().height = pillHeight;
         ((ViewGroup.MarginLayoutParams) root.findViewById(R.id.card).getLayoutParams()).topMargin = pillHeight + dp(6);
@@ -292,7 +305,7 @@ public class IslandService extends AccessibilityService {
 
         window = new WindowManager.LayoutParams(
                 Math.min(cardWidth() + 2 * dp(GLOW_DP), getResources().getDisplayMetrics().widthPixels), pillHeight,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WINDOW,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
@@ -311,6 +324,19 @@ public class IslandService extends AccessibilityService {
             return;
         }
         settle();
+    }
+
+    private void showTheme() {
+        Slab theme = Texture.create(texture(this), dp(28), dp(1));
+        theme.setPill(!browsing);
+        island.setBackground(theme);
+        moveTheme();
+    }
+
+    /** Still under the charging pill, which covers it, and while closed in battery saver. */
+    private void moveTheme() {
+        boolean saving = getSystemService(PowerManager.class).isPowerSaveMode();
+        ((Slab) island.getBackground()).setMoving(live == null && (browsing || !saving));
     }
 
     private void removeWindow() {
@@ -385,7 +411,7 @@ public class IslandService extends AccessibilityService {
         if (hasRow) loadRow();
         int glow = Texture.glow(texture(this));
         if (glow != 0) glow(glow);
-        if (Texture.moves(texture(this))) ((Slab) island.getBackground()).setMoving(true);
+        ((Slab) island.getBackground()).setPill(false);
         PendingIntent app = player == null ? null : player.getSessionActivity();
         island.setOnClickListener(v -> {
             open(app);
@@ -418,29 +444,17 @@ public class IslandService extends AccessibilityService {
             if (root != null && root == openedFrom) openIsland(player);
         };
         handler.postDelayed(open, PICTURE_MS); // a busy phone must not make the tap feel dead
-        takeScreenshot(Display.DEFAULT_DISPLAY, work -> new Thread(work).start(), new TakeScreenshotCallback() {
-            @Override
-            public void onSuccess(ScreenshotResult shot) {
-                Bitmap small;
-                try (HardwareBuffer buffer = shot.getHardwareBuffer()) {
-                    small = LiquidGlass.shrink(Bitmap.wrapHardwareBuffer(buffer, shot.getColorSpace()));
+        photograph(small -> {
+            boolean bright = LiquidGlass.isBright(small);
+            handler.post(() -> {
+                if (!handler.hasCallbacks(open)) return; // too late, the card is already open
+                handler.removeCallbacks(open);
+                if (root == openedFrom) {
+                    glass.setPicture(small, pill);
+                    setInk(bright ? 0xFF16181D : Color.WHITE);
                 }
-                boolean bright = LiquidGlass.isBright(small);
-                handler.post(() -> {
-                    if (!handler.hasCallbacks(open)) return; // too late, the card is already open
-                    handler.removeCallbacks(open);
-                    if (root == openedFrom) {
-                        glass.setPicture(small, pill);
-                        setInk(bright ? 0xFF16181D : Color.WHITE);
-                    }
-                    open.run();
-                });
-            }
-
-            @Override
-            public void onFailure(int error) {
-                // The delayed open takes over.
-            }
+                open.run();
+            });
         });
     }
 
@@ -500,16 +514,18 @@ public class IslandService extends AccessibilityService {
     }
 
     private void addTools(ViewGroup row) {
-        addTool(row, R.string.quick_settings, R.drawable.ic_quick_settings, () -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS));
-        addTool(row, R.string.screenshot, R.drawable.ic_screenshot,
-                () -> handler.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT), 600)); // once the card has closed
+        if (!LITE) {
+            addTool(row, R.string.quick_settings, R.drawable.ic_quick_settings, () -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS));
+            addTool(row, R.string.screenshot, R.drawable.ic_screenshot,
+                    () -> handler.postDelayed(() -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT), 600)); // once the card has closed
+        }
         addTool(row, R.string.torch, R.drawable.ic_torch, this::toggleTorch);
-        addTool(row, R.string.lock, R.drawable.ic_lock, () -> performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN));
+        if (!LITE) addTool(row, R.string.lock, R.drawable.ic_lock, () -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN));
         addTool(row, R.string.volume, R.drawable.ic_volume, () -> getSystemService(AudioManager.class)
                 .adjustSuggestedStreamVolume(AudioManager.ADJUST_SAME, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI));
         addTool(row, R.string.camera, R.drawable.ic_camera, () -> startActivity(
                 new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-        addTool(row, R.string.power, R.drawable.ic_power, () -> performGlobalAction(GLOBAL_ACTION_POWER_DIALOG));
+        if (!LITE) addTool(row, R.string.power, R.drawable.ic_power, () -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG));
     }
 
     private void addTool(ViewGroup row, int label, int icon, Runnable action) {
@@ -702,6 +718,7 @@ public class IslandService extends AccessibilityService {
             charge.setVisibility(View.VISIBLE);
             live.setMoving(true);
         }
+        moveTheme();
         Charge.setLevel(live, batteryLevel() / 100f);
         settleIn(LEVEL_MS); // comes back here with the new level
     }
@@ -725,12 +742,13 @@ public class IslandService extends AccessibilityService {
         root.setBackground(new Halo(island, color, getResources().getDisplayMetrics().density));
     }
 
-    /** Dropping the picture also ends its movement. */
+    /** Dropping the picture also ends its movement, and the theme under it carries on. */
     private void hideCharge(View charge) {
         live = null;
         charge.animate().cancel();
         charge.setVisibility(View.GONE);
         charge.setBackground(null);
+        moveTheme();
     }
 
     // ---- drawing helpers ----
@@ -801,7 +819,8 @@ public class IslandService extends AccessibilityService {
             setWindow(width, height);
             if (height != pillHeight) return;
             root.setBackground(null);
-            ((Slab) island.getBackground()).setMoving(false);
+            ((Slab) island.getBackground()).setPill(true);
+            moveTheme();
             if (island.getBackground() instanceof LiquidGlass glass) glass.setPicture(null, new Rect());
         });
         animator.start();
@@ -853,10 +872,4 @@ public class IslandService extends AccessibilityService {
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
-
-    @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) {}
-
-    @Override
-    public void onInterrupt() {}
 }

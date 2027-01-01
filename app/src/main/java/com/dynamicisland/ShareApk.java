@@ -2,6 +2,7 @@ package com.dynamicisland;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Context;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
@@ -13,8 +14,11 @@ import java.io.FileNotFoundException;
 
 /** Hands this app's own installer file, and nothing else, to the app picked in the share sheet. */
 public class ShareApk extends ContentProvider {
-    static final Uri FILE = Uri.parse("content://com.dynamicisland.share/DynamicIsland.apk");
     static final String TYPE = "application/vnd.android.package-archive";
+
+    static Uri file(Context c) {
+        return Uri.parse("content://" + c.getPackageName() + (Host.LITE ? ".share/DynamicIslandLite.apk" : ".share/DynamicIsland.apk"));
+    }
 
     private File apk() {
         return new File(getContext().getApplicationInfo().sourceDir);
@@ -30,7 +34,7 @@ public class ShareApk extends ContentProvider {
         MatrixCursor cursor = new MatrixCursor(
                 columns != null ? columns : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
         cursor.newRow() // columns that were not asked for are ignored
-                .add(OpenableColumns.DISPLAY_NAME, FILE.getLastPathSegment())
+                .add(OpenableColumns.DISPLAY_NAME, file(getContext()).getLastPathSegment())
                 .add(OpenableColumns.SIZE, apk().length());
         return cursor;
     }

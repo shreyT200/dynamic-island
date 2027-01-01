@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dynamic Island Lite</string>
+    <string name="running">Island is on</string>
+    <string name="help">Tap the island to open it. Hold it to come back here.\n\nIf a setting is greyed out: App info → ⋮ → Allow restricted settings.</string>
+</resources>
