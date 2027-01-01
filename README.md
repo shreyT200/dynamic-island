@@ -5,7 +5,7 @@ A small island around the front camera. It shows music, alerts and charging. Tap
 | | |
 |---|---|
 | Package name | `com.dynamicisland`, or `com.dynamicisland.lite` for Lite |
-| Version | 1.2 (version code 3) |
+| Version | 1.2.1 (version code 4) |
 | Android | 13 (API 33) or newer |
 | Language | Java 17, no app libraries |
 | Installer size | About 100 KB |

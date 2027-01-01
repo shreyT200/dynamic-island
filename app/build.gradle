@@ -8,8 +8,8 @@ android {
         applicationId = 'com.dynamicisland'
         minSdk = 33
         targetSdk = 36
-        versionCode = 3
-        versionName = '1.2'
+        versionCode = 4
+        versionName = '1.2.1'
     }
     // full: everything, needs Accessibility and Notification access. lite: neither, so it can be shared as a file.
     flavorDimensions = ['edition']
